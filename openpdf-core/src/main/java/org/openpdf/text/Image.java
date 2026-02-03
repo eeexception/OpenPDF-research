@@ -243,7 +243,9 @@ public abstract class Image extends Rectangle {
         /** Inscribed circle; diameter equals {@code min(width, height)}. */
         CIRCLE,
         /** Ellipse; axes match image width and height. */
-        ELLIPSE
+        ELLIPSE,
+        /** Inscribed square; side equals {@code min(width, height)}, centered on the image. */
+        SQUARE
     }
 
     // member variables

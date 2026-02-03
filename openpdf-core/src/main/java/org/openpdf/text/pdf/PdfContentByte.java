@@ -1460,6 +1460,9 @@ public class PdfContentByte {
                     if (image.getClipShape() == Image.ClipShape.CIRCLE) {
                         float radius = Math.min(Math.abs(a), Math.abs(d)) / 2;
                         circle(cx, cy, radius);
+                    } else if (image.getClipShape() == Image.ClipShape.SQUARE) {
+                        float side = Math.min(Math.abs(a), Math.abs(d));
+                        rectangle(cx - side / 2, cy - side / 2, side, side);
                     } else {
                         ellipse(e, f, e + a, f + d);
                     }
