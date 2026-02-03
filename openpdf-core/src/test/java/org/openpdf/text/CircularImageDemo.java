@@ -1,16 +1,18 @@
 package org.openpdf.text;
 
 import java.io.FileOutputStream;
+import org.junit.jupiter.api.Test;
 import org.openpdf.text.Image.ImageClipShape;
 import org.openpdf.text.pdf.PdfWriter;
 
 /**
  * Demo class to generate a sample PDF showing circular image clipping.
- * Run this to create "circular-image-demo.pdf" with visual examples.
+ * Run this test to create "circular-image-demo.pdf" with visual examples.
  */
 public class CircularImageDemo {
 
-    public static void main(String[] args) {
+    @Test
+    public void generateDemoPDF() {
         try {
             Document document = new Document();
             PdfWriter.getInstance(document, new FileOutputStream("circular-image-demo.pdf"));

@@ -532,7 +532,10 @@ Success rate: 99.85%
    - Total: ~165 lines
 
 4. **CircularImageDemo.java** (`org.openpdf.text.CircularImageDemo`)
-   - Demo class for visual verification
+   - Demo test class for visual verification
+   - Generates circular-image-demo.pdf with examples of all clipping shapes
+   - Includes regular, circular, elliptical, and rounded rectangle images
+   - Successfully generates 2.5 MB PDF
    - Total: ~50 lines
 
 ### Documentation:
