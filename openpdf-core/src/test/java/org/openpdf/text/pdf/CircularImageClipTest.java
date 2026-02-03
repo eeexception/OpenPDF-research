@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -126,6 +128,63 @@ class CircularImageClipTest {
         }
     }
 
+    // ── stress + performance ─────────────────────────────────────────────
+
+    /**
+     * Generates a 100-image, 3-column table with CIRCLE clip and verifies
+     * that every page of the resulting multi-page PDF carries at least one
+     * {@code W} clip operator.  The PDF is also written to {@code target/}
+     * for manual visual inspection.
+     */
+    @Test
+    void stressTest100CircularImagesEveryPageHasClipOperator() throws Exception {
+        Image source = Image.getInstance(TEST_IMAGE);
+        byte[] pdfBytes = generateTablePdf(source, Image.ClipShape.CIRCLE, 100);
+
+        Path out = Path.of("target", "circular-clip-perf");
+        Files.createDirectories(out);
+        Files.write(out.resolve("100-circle-clip.pdf"), pdfBytes);
+
+        try (PdfReader reader = new PdfReader(new ByteArrayInputStream(pdfBytes))) {
+            int pages = reader.getNumberOfPages();
+            assertThat(pages).isGreaterThan(1);
+
+            for (int p = 1; p <= pages; p++) {
+                String content = new String(reader.getPageContent(p), StandardCharsets.ISO_8859_1);
+                assertThat(tokenize(content))
+                        .as("page %d must contain clip operator W", p)
+                        .contains("W");
+            }
+        }
+    }
+
+    /**
+     * Timing comparison: plain vs CIRCLE vs ELLIPSE, each generating 100
+     * images.  No timing assertion is made (avoids CI flakiness); the logged
+     * numbers feed the Performance Baseline section of CHANGES_REPORT.
+     * All three PDFs are written to {@code target/} for side-by-side comparison.
+     */
+    @Test
+    void performanceNativeClipOverheadMeasurement() throws Exception {
+        Image source = Image.getInstance(TEST_IMAGE);
+        int count = 100;
+
+        // warm up class-loading / JIT
+        generateTablePdf(source, null, count);
+
+        long plainMs  = time(() -> generateTablePdf(source, null,                   count));
+        long circleMs = time(() -> generateTablePdf(source, Image.ClipShape.CIRCLE,  count));
+        long ellipseMs= time(() -> generateTablePdf(source, Image.ClipShape.ELLIPSE, count));
+
+        System.out.printf("[PerfTest] %d images — plain: %d ms | circle: %d ms | ellipse: %d ms%n",
+                count, plainMs, circleMs, ellipseMs);
+
+        Path out = Path.of("target", "circular-clip-perf");
+        Files.createDirectories(out);
+        Files.write(out.resolve("100-plain.pdf"),         generateTablePdf(source, null,                   count));
+        Files.write(out.resolve("100-ellipse-clip.pdf"),  generateTablePdf(source, Image.ClipShape.ELLIPSE, count));
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────
 
     /**
@@ -170,5 +229,45 @@ class CircularImageClipTest {
      */
     private static List<String> tokenize(String contentStream) {
         return Arrays.asList(contentStream.trim().split("\\s+"));
+    }
+
+    /**
+     * Generates a multi-image PDF: {@code count} copies of {@code source}
+     * arranged in a 3-column {@link PdfPTable}.  {@code clipShape == null}
+     * means no clip is applied.
+     */
+    private static byte[] generateTablePdf(Image source, Image.ClipShape clipShape, int count) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        Document doc = new Document();
+        PdfWriter.getInstance(doc, baos);
+        doc.open();
+
+        PdfPTable table = new PdfPTable(3);
+        table.setWidthPercentage(100);
+
+        for (int i = 0; i < count; i++) {
+            Image img = Image.getInstance(source);
+            if (clipShape != null) {
+                img.setClipShape(clipShape);
+            }
+            img.scaleAbsolute(80, 80);
+            table.addCell(new PdfPCell(img, true));
+        }
+
+        doc.add(table);
+        doc.close();
+        return baos.toByteArray();
+    }
+
+    /** Runs {@code task}, returns elapsed wall-clock milliseconds. */
+    private static long time(PdfGeneratorTask task) throws Exception {
+        long start = System.nanoTime();
+        task.run();
+        return (System.nanoTime() - start) / 1_000_000;
+    }
+
+    @FunctionalInterface
+    private interface PdfGeneratorTask {
+        void run() throws Exception;
     }
 }
