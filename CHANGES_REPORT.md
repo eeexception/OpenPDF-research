@@ -55,6 +55,9 @@ No image decoding, no pixel manipulation, no re-encoding — regardless of image
 | 5 | 2026-02-02 | Full regression (pre-SQUARE) | **2035 run · 0 failures · 3 pre-existing errors · 3 skipped** |
 | 6 | 2026-02-02 | SQUARE TDD cycle: stub enum constant + 2 tests → FAIL (`expected: "re" but was: "c"`) → add `rectangle()` branch → all 8 tests PASS | Perf: all four shapes at 15 ms / 100 images |
 | 7 | 2026-02-02 | Full regression (post-SQUARE) | **2037 run · 0 failures · 3 pre-existing errors · 3 skipped** |
+| 8 | 2026-02-02 | BufferedImage workaround benchmark added | 9th test (`performanceBufferedWorkaroundVsNative`) measures end-to-end decode→clip→re-encode per image. Result: native 16 ms vs workaround 148 ms = **9.3×** speedup over 100 images. |
+| 9 | 2026-02-02 | Test-validity audit — vacuous-pass elimination | Two systematic defects found across 6 tests: (a) missing `Do` assertion — W-absence/presence check would pass on an empty page; (b) missing shape-specific path-operator check before `W` — any clip shape would satisfy a bare `contains("W")`. Fixed all affected tests: every clipped-image test now asserts `Do` present, correct path operator (`c` for CIRCLE/ELLIPSE, `re` for SQUARE) immediately before `W`, and `n` immediately after `W`. All 9 tests pass. |
+| 10 | 2026-02-02 | Full regression (post-audit) | **2038 run · 0 failures · 3 pre-existing errors · 3 skipped** |
 
 ---
 
@@ -67,6 +70,8 @@ No image decoding, no pixel manipulation, no re-encoding — regardless of image
 | 3 | 2026-02-02 | Step 4 — Implementation | 10-line conditional block inserted in `PdfContentByte.addImage` between `q` and `cm`. Re-ran `CircularImageClipTest`: **4 run · 0 fail · 0 error**. All TDD tests green. |
 | 4 | 2026-02-02 | Step 5 — Stress + perf + full regression | Added 2 tests: 100-image multi-page clip check (every page verified) and timed plain-vs-circle-vs-ellipse comparison. Perf delta is noise-level (≤1 ms over 100 images). Full suite: **2035 run · 0 failures · 3 pre-existing errors · 3 skipped**. PDFs written to `target/circular-clip-perf/` for visual inspection. |
 | 5 | 2026-02-02 | SQUARE addition (full TDD cycle) | `SQUARE` added to enum (stub). Two tests written: path-operator precision check (`re` before `W`) and PdfPCell integration. Tests fail as expected (`"c"` not `"re"`). `rectangle()` branch added to `PdfContentByte`. All 8 tests pass. Perf updated: all four shapes at 15 ms / 100 images. Full regression: **2037 run · 0 failures · 3 pre-existing errors · 3 skipped**. |
+| 6 | 2026-02-02 | BufferedImage workaround benchmark | End-to-end benchmark added: decode → Graphics2D Ellipse2D clip → PNG re-encode, 100 images. Native 16 ms vs workaround 148 ms = **9.3×** speedup. |
+| 7 | 2026-02-02 | Test-validity audit | Six tests had vacuous-pass paths: (a) no `Do` check — W presence/absence would pass on an empty page; (b) no shape-specific path-operator check before `W` — any shape would satisfy `contains("W")`. All six fixed. Every clipped-image test now asserts: `Do` present, correct predecessor (`c` / `re`) before `W`, `n` after `W`. 9 tests, 0 failures. Full regression: **2038 run · 0 failures · 3 pre-existing errors · 3 skipped**. |
 
 ### Key file map (relative to repo root)
 

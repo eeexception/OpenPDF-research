@@ -73,6 +73,7 @@ import java.lang.reflect.Constructor;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.function.Function;
@@ -2039,7 +2040,7 @@ public abstract class Image extends Rectangle {
      * @param clipShape the desired {@link ClipShape}; {@link ClipShape#NONE} disables clipping.
      */
     public void setClipShape(ClipShape clipShape) {
-        this.clipShape = clipShape;
+        this.clipShape = Objects.requireNonNull(clipShape, "use ClipShape.NONE to disable clipping");
     }
 
     /**
