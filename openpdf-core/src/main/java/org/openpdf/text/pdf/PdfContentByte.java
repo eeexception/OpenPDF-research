@@ -1454,6 +1454,12 @@ public class PdfContentByte {
                 addTemplate(template, a / w, b / w, c / h, d / h, e, f);
             } else {
                 content.append("q ");
+
+                // Add circular clipping path if specified
+                if (image.getClipShape() == Image.ImageClipShape.CIRCLE) {
+                    addCircularClippingPath(content);
+                }
+
                 content.append(a).append(' ');
                 content.append(b).append(' ');
                 content.append(c).append(' ');
@@ -1556,6 +1562,54 @@ public class PdfContentByte {
         } catch (Exception ee) {
             throw new DocumentException(ee);
         }
+    }
+
+    /**
+     * Adds a circular clipping path to the content stream.
+     * The circle is drawn in a unit square (0,0) to (1,1) using four cubic Bézier curves.
+     * This method uses the magic constant 0.5522847498 for the control points to approximate
+     * a perfect circle.
+     *
+     * @param content the ByteBuffer to append the clipping path to
+     * @since 3.0.1
+     */
+    private void addCircularClippingPath(ByteBuffer content) {
+        // Magic constant for control points of Bézier curves to approximate a circle
+        // This is (4/3) * tan(π/8) ≈ 0.5522847498
+        float k = 0.5522847498f;
+
+        // Circle in unit square with center at (0.5, 0.5) and radius 0.5
+        float cx = 0.5f;
+        float cy = 0.5f;
+        float r = 0.5f;
+
+        // Start at top center (cx, cy + r) and draw clockwise with 4 Bézier curves
+
+        // Move to top center
+        content.append(cx).append(' ').append(cy + r).append(" m ");
+
+        // Right arc: top to right
+        content.append(cx + k * r).append(' ').append(cy + r).append(' ')
+               .append(cx + r).append(' ').append(cy + k * r).append(' ')
+               .append(cx + r).append(' ').append(cy).append(" c ");
+
+        // Bottom arc: right to bottom
+        content.append(cx + r).append(' ').append(cy - k * r).append(' ')
+               .append(cx + k * r).append(' ').append(cy - r).append(' ')
+               .append(cx).append(' ').append(cy - r).append(" c ");
+
+        // Left arc: bottom to left
+        content.append(cx - k * r).append(' ').append(cy - r).append(' ')
+               .append(cx - r).append(' ').append(cy - k * r).append(' ')
+               .append(cx - r).append(' ').append(cy).append(" c ");
+
+        // Top arc: left to top
+        content.append(cx - r).append(' ').append(cy + k * r).append(' ')
+               .append(cx - k * r).append(' ').append(cy + r).append(' ')
+               .append(cx).append(' ').append(cy + r).append(" c ");
+
+        // Close path, set as clipping path with non-zero winding rule, and end path
+        content.append("W n ");
     }
 
     /**

@@ -229,6 +229,25 @@ public abstract class Image extends Rectangle {
      */
     public static final int ORIGINAL_JBIG2 = 9;
 
+    /**
+     * Enum for image clipping shapes.
+     * Allows images to be clipped to specific shapes using native PDF clipping paths.
+     *
+     * @since 3.0.1
+     */
+    public enum ImageClipShape {
+        /**
+         * No clipping (default behavior).
+         */
+        NONE,
+
+        /**
+         * Circular clipping - clips the image to a circle using native PDF operators.
+         * Uses Bézier curves to approximate a perfect circle for optimal performance.
+         */
+        CIRCLE
+    }
+
     // member variables
     public static final int[] PNGID = {137, 80, 78, 71, 13, 10, 26, 10};
     /**
@@ -383,6 +402,14 @@ public abstract class Image extends Rectangle {
      * this is the transparency information of the raw image
      */
     protected int[] transparency;
+
+    /**
+     * The clipping shape for this image.
+     * Uses native PDF clipping paths for optimal performance.
+     *
+     * @since 3.0.1
+     */
+    protected ImageClipShape clipShape = ImageClipShape.NONE;
 
     // implementation of the Element interface
     /**
@@ -2039,6 +2066,27 @@ public abstract class Image extends Rectangle {
         } else {
             this.compressionLevel = compressionLevel;
         }
+    }
+
+    /**
+     * Gets the clipping shape for this image.
+     *
+     * @return the clipping shape (NONE by default)
+     * @since 3.0.1
+     */
+    public ImageClipShape getClipShape() {
+        return clipShape;
+    }
+
+    /**
+     * Sets the clipping shape for this image.
+     * Uses native PDF clipping paths for optimal performance.
+     *
+     * @param clipShape the clipping shape to apply
+     * @since 3.0.1
+     */
+    public void setClipShape(ImageClipShape clipShape) {
+        this.clipShape = clipShape != null ? clipShape : ImageClipShape.NONE;
     }
 
     private static boolean isJBIG2(int[] array) {
