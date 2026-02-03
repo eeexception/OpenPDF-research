@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.openpdf.text.Image.ImageClipShape;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.PdfWriter;
-import org.openpdf.text.pdf.parser.PdfContentStreamProcessor;
 
 /**
  * Test that validates the actual PDF content stream is correctly formatted.
