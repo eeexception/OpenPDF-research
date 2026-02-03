@@ -32,7 +32,7 @@ import org.openpdf.text.Image;
  */
 class CircularImageClipTest {
 
-    private static final String TEST_IMAGE = "src/test/resources/imageTest/ImageTest.png";
+    private static final String TEST_IMAGE = "src/test/resources/imageTest/ImageTestBlackBg.png";
 
     // ── core TDD assertions ──────────────────────────────────────────────
 
@@ -40,7 +40,7 @@ class CircularImageClipTest {
      * A CIRCLE-clipped image must:
      * <ol>
      *   <li>Actually render ({@code Do} present).</li>
-     *   <li>Emit a curve-based clip path: {@code c} (curveTo) immediately before {@code W}.</li>
+     *   <li>Close the path with {@code h} (closePath) immediately before {@code W}.</li>
      *   <li>End the clip path with {@code n} immediately after {@code W}.</li>
      * </ol>
      */
@@ -62,8 +62,8 @@ class CircularImageClipTest {
         int wIdx = ops.indexOf("W");
 
         assertThat(ops.get(wIdx - 1))
-                .as("the path operator immediately before W must be 'c' (curveTo) for a CIRCLE clip")
-                .isEqualTo("c");
+                .as("path must be explicitly closed (h) before W for the clip region to be well-defined")
+                .isEqualTo("h");
 
         assertThat(ops.get(wIdx + 1))
                 .as("W must be immediately followed by n (end-path)")
@@ -74,7 +74,7 @@ class CircularImageClipTest {
      * An ELLIPSE-clipped image must:
      * <ol>
      *   <li>Actually render ({@code Do} present).</li>
-     *   <li>Emit a curve-based clip path: {@code c} (curveTo) immediately before {@code W}.</li>
+     *   <li>Close the path with {@code h} (closePath) immediately before {@code W}.</li>
      *   <li>End the clip path with {@code n} immediately after {@code W}.</li>
      * </ol>
      */
@@ -96,8 +96,8 @@ class CircularImageClipTest {
         int wIdx = ops.indexOf("W");
 
         assertThat(ops.get(wIdx - 1))
-                .as("the path operator immediately before W must be 'c' (curveTo) for an ELLIPSE clip")
-                .isEqualTo("c");
+                .as("path must be explicitly closed (h) before W for the clip region to be well-defined")
+                .isEqualTo("h");
 
         assertThat(ops.get(wIdx + 1))
                 .as("W must be immediately followed by n (end-path)")
@@ -206,8 +206,8 @@ class CircularImageClipTest {
 
             int wIdx = ops.indexOf("W");
             assertThat(ops.get(wIdx - 1))
-                    .as("path operator before W must be 'c' (curveTo) for CIRCLE inside PdfPCell")
-                    .isEqualTo("c");
+                    .as("path must be explicitly closed (h) before W for CIRCLE inside PdfPCell")
+                    .isEqualTo("h");
         }
     }
 
