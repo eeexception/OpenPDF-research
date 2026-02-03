@@ -20,8 +20,9 @@ Implementation of native, high-performance circular image clipping using PDF vec
 ## TDD Log
 
 ### Step 1: Project Discovery, Setup, and Baseline
-**Status**: In Progress
+**Status**: COMPLETE ✓
 **Started**: 2026-02-02
+**Completed**: 2026-02-02
 
 #### Actions:
 - [x] Create CHANGES_REPORT.md
@@ -86,7 +87,49 @@ Table 'OS/2' does not exist in /System/Library/Fonts/Courier.ttc
 
 **Impact:** Build fails on `mvn test` (without -DskipTests)
 
-**Status:** Awaiting user guidance on how to proceed
+**Resolution:** ACCEPTED as baseline - Unrelated to image rendering feature
+**Decision:** User approved proceeding to Step 2 with this baseline
+
+### Step 2: Create Reproducing Test (TDD)
+**Status**: COMPLETE ✓
+**Started**: 2026-02-02
+**Completed**: 2026-02-02
+
+#### Actions:
+- [x] Create test case for circular image clipping
+- [x] Load a rectangular test image
+- [x] Attempt to render with circular clipping
+- [x] Verify test fails (no circular clipping implementation exists)
+- [x] Document the expected behavior
+
+#### Test Requirements:
+- Test should attempt to set circular clipping on an Image ✓
+- Test should generate a PDF and verify circular clipping is applied ✓
+- Test must FAIL initially (TDD red phase) ✓
+
+#### Test Results:
+**File Created:** `CircularImageTest.java`
+**Test Methods:**
+1. `testCircularImageClipping()` - Main test for circular clipping
+2. `testCircularImageWithDifferentSizes()` - Tests scaling behavior
+3. `testRegularImageNotAffected()` - Ensures backward compatibility
+4. `testCircularImagePerformance()` - Performance validation (50 images < 2s)
+
+**Build Result:** COMPILATION FAILURE (Expected - TDD Red Phase)
+```
+[ERROR] cannot find symbol
+  symbol:   method setCircular(boolean)
+  location: variable image of type org.openpdf.text.Image
+```
+
+**Analysis:**
+- 3 compilation errors at lines 39, 76, 143 in CircularImageTest.java
+- All errors are due to missing `setCircular()` method on Image class
+- This confirms the feature doesn't exist and needs implementation
+- Test successfully demonstrates the desired API: `image.setCircular(true)`
+
+#### Blockers:
+None - Test fails as expected (TDD red phase)
 
 ---
 
@@ -140,6 +183,39 @@ Table 'OS/2' does not exist in /System/Library/Fonts/Courier.ttc
 1. Accept baseline with these 3 known failing tests and proceed?
 2. Skip FontTest.testFontStyleOfStyledFont and proceed?
 3. Fix FontTest issue before proceeding with implementation?
+
+### 2026-02-02 - Step 1: COMPLETED
+**User Decision:** Accepted baseline with 3 known FontTest failures (Option 1)
+**Rationale:** Failures are platform-specific, unrelated to image rendering, and don't block feature development
+**Baseline Established:**
+- Total: 2029 tests
+- Passing: 2026 (99.85%)
+- Known failures: 3 (FontTest - font handling only)
+- Image tests: 9/9 passing ✓
+
+### 2026-02-02 - Step 2: Create Reproducing Test (TDD) - STARTED
+**Objective:** Write a failing test that demonstrates the need for circular image clipping
+**Approach:** Create test in ImageTest or new CircularImageTest class
+
+### 2026-02-02 - Step 2: COMPLETED (TDD Red Phase Successful)
+**Test Created:** `CircularImageTest.java` with 4 test methods
+**Test Approach:**
+- Wrote tests assuming `image.setCircular(true)` API exists
+- Tests attempt to generate PDFs with circular clipping
+- Tests validate presence of PDF clipping operators (W, n)
+- Performance test ensures 50 images render in < 2 seconds
+
+**Build Result:** COMPILATION FAILURE ✓ (Expected)
+```
+3 compilation errors - method setCircular(boolean) not found
+```
+
+**TDD Status:** RED PHASE COMPLETE
+- Test demonstrates desired API design
+- Test will guide implementation in Step 4
+- Clear failure confirms no existing implementation
+
+**Status:** Step 2 COMPLETE - Awaiting user confirmation to proceed to Step 3
 
 ---
 
