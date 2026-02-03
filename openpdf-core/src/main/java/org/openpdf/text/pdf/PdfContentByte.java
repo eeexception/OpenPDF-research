@@ -1454,8 +1454,14 @@ public class PdfContentByte {
                 addTemplate(template, a / w, b / w, c / h, d / h, e, f);
             } else {
                 content.append("q ");
+                content.append(a).append(' ');
+                content.append(b).append(' ');
+                content.append(c).append(' ');
+                content.append(d).append(' ');
+                content.append(e).append(' ');
+                content.append(f).append(" cm\n");
 
-                // Add clipping path based on shape
+                // Add clipping path based on shape AFTER transformation matrix
                 Image.ImageClipShape clipShape = image.getClipShape();
                 if (clipShape == Image.ImageClipShape.CIRCLE) {
                     addCircularClippingPath(content);
@@ -1464,13 +1470,6 @@ public class PdfContentByte {
                 } else if (clipShape == Image.ImageClipShape.ROUNDED_RECT) {
                     addRoundedRectClippingPath(content, image.getClipCornerRadius());
                 }
-
-                content.append(a).append(' ');
-                content.append(b).append(' ');
-                content.append(c).append(' ');
-                content.append(d).append(' ');
-                content.append(e).append(' ');
-                content.append(f).append(" cm");
                 if (inlineImage) {
                     content.append("\nBI\n");
                     PdfImage pimage = new PdfImage(image, "", null);

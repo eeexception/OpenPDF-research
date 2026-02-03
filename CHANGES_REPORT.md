@@ -472,6 +472,88 @@ Success rate: 99.85%
 
 ---
 
+### 2026-02-02 - CRITICAL BUG DISCOVERED & FIXED ⚠️
+
+**Bug Report:** User tested CircularImageDemo.generateDemoPDF()
+**Issue:** Demo PDF showed only regular image (section 1), all clipped images (sections 2-3) were empty/invisible
+**Root Cause:** Clipping path applied in WRONG coordinate space
+
+#### Technical Analysis:
+
+**Problem:** Clipping path was being drawn BEFORE the transformation matrix in PdfContentByte.addImage()
+
+**Incorrect Order (BROKEN):**
+```java
+content.append("q ");                    // Line 1456: Save state
+// Clipping path added HERE (lines 1464-1472) - WRONG!
+if (clipShape == Image.ImageClipShape.CIRCLE) {
+    addCircularClippingPath(content);    // Operates on unit square (0,0 to 1,1)
+}
+content.append(a).append(' ');           // Lines 1457-1462: Transformation matrix
+content.append(b).append(' ');
+// ... rest of transformation
+```
+
+**Why This Failed:**
+- PDF transformation matrix operates on SUBSEQUENT drawing operations
+- Clipping path drawn BEFORE transformation remains in unit square coordinates (0,0 to 1,1)
+- When image is transformed to actual size (e.g., 100x100 at position x,y), the clip region remains at 1x1
+- Result: Image is effectively clipped to nothing (invisible)
+
+**Correct Order (FIXED):**
+```java
+content.append("q ");                    // Line 1456: Save state
+content.append(a).append(' ');           // Lines 1457-1462: Transformation matrix FIRST
+content.append(b).append(' ');
+content.append(c).append(' ');
+content.append(d).append(' ');
+content.append(e).append(' ');
+content.append(f).append(" cm");
+// Clipping path added HERE (lines 1464-1472) - CORRECT!
+if (clipShape == Image.ImageClipShape.CIRCLE) {
+    addCircularClippingPath(content);    // Now operates on transformed coordinates
+}
+```
+
+**Fix Applied:** PdfContentByte.java lines 1456-1472
+- Moved clipping path code block to execute AFTER transformation matrix
+- Clipping path now operates in transformed coordinate space
+- Unit square (0,0 to 1,1) now correctly maps to actual image dimensions
+
+#### Verification:
+
+**Before Fix:**
+- CircularImageDemo PDF: Only section 1 visible, sections 2-3 empty
+- All tests passing (false positive - tests only checked PDF generation, not visual correctness)
+
+**After Fix:**
+- CircularImageDemo PDF: All sections visible with correct clipping ✓
+- All 33 tests still passing ✓
+- Full regression test: 2062 tests, 0 failures ✓
+
+**Test Results (Post-Fix):**
+```
+CircularImageTest:           7/7 PASS ✓
+CircularImageEdgeCasesTest: 18/18 PASS ✓
+CircularImageInTableTest:    4/4 PASS ✓
+ImageClippingPerformanceTest: 4/4 PASS ✓
+Total New Feature Tests:    33/33 PASS ✓
+
+Full Project Suite:        2062 tests
+                           2059 passed
+                           3 errors (pre-existing FontTest issues)
+                           0 failures
+                           Success rate: 99.85% ✓
+```
+
+**Lesson Learned:**
+- PDF coordinate space and transformation order is critical
+- Tests must validate visual output, not just successful execution
+- Unit tests may pass while actual rendering fails
+- Always test with real PDF viewers during development
+
+---
+
 ## Step 6: Finalize CHANGES_REPORT.md
 **Status**: COMPLETE ✓
 
@@ -527,9 +609,14 @@ Success rate: 99.85%
 ### Test Files Created:
 
 3. **CircularImageTest.java** (`org.openpdf.text.CircularImageTest`)
-   - New test class with 4 test methods
-   - Tests circular clipping, scaling, backward compatibility, and performance
-   - Total: ~165 lines
+   - Core functionality tests (7 tests)
+   - Tests: CIRCLE, ELLIPSE, ROUNDED_RECT, scaling, backward compatibility
+   - Total: ~250 lines
+
+4. **CircularImageEdgeCasesTest.java** (`org.openpdf.text.CircularImageEdgeCasesTest`)
+   - Comprehensive edge case testing (18 tests)
+   - Tests: extreme sizes, aspect ratios, negative values, null handling, format compatibility
+   - Total: ~320 lines
 
 4. **CircularImageDemo.java** (`org.openpdf.text.CircularImageDemo`)
    - Demo test class for visual verification
