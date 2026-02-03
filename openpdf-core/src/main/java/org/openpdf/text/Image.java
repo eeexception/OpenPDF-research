@@ -229,6 +229,23 @@ public abstract class Image extends Rectangle {
      */
     public static final int ORIGINAL_JBIG2 = 9;
 
+    /**
+     * Defines the shape used to clip an image via a native PDF clipping path.
+     * <ul>
+     *   <li>{@link #NONE}    – no clipping (default).</li>
+     *   <li>{@link #CIRCLE}  – inscribed circle; diameter equals the smaller of width and height.</li>
+     *   <li>{@link #ELLIPSE} – ellipse; axes match image width and height.</li>
+     * </ul>
+     */
+    public enum ClipShape {
+        /** No clipping applied. */
+        NONE,
+        /** Inscribed circle; diameter equals {@code min(width, height)}. */
+        CIRCLE,
+        /** Ellipse; axes match image width and height. */
+        ELLIPSE
+    }
+
     // member variables
     public static final int[] PNGID = {137, 80, 78, 71, 13, 10, 26, 10};
     /**
@@ -416,6 +433,11 @@ public abstract class Image extends Rectangle {
     private boolean smask;
 
     /**
+     * The clipping shape applied when this image is rendered to a PDF content stream.
+     */
+    private ClipShape clipShape = ClipShape.NONE;
+
+    /**
      * Constructs an <CODE>Image</CODE> -object, using an <VAR>url </VAR>.
      *
      * @param url the <CODE>URL</CODE> where the image can be found.
@@ -476,6 +498,7 @@ public abstract class Image extends Rectangle {
         this.mask = image.mask;
         this.imageMask = image.imageMask;
         this.smask = image.smask;
+        this.clipShape = image.clipShape;
         this.transparency = image.transparency;
     }
 
@@ -1995,6 +2018,26 @@ public abstract class Image extends Rectangle {
      */
     public void setSmask(boolean smask) {
         this.smask = smask;
+    }
+
+    /**
+     * Returns the clipping shape that will be applied when this image is rendered.
+     *
+     * @return the current {@link ClipShape}; {@link ClipShape#NONE} by default.
+     */
+    public ClipShape getClipShape() {
+        return clipShape;
+    }
+
+    /**
+     * Sets the clipping shape to apply when this image is rendered to a PDF content stream.
+     * The clip path is emitted as a native PDF vector path ({@code W} operator) immediately
+     * before the image transformation matrix, so no pixel-level manipulation is required.
+     *
+     * @param clipShape the desired {@link ClipShape}; {@link ClipShape#NONE} disables clipping.
+     */
+    public void setClipShape(ClipShape clipShape) {
+        this.clipShape = clipShape;
     }
 
     /**
