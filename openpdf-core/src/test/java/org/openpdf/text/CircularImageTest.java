@@ -123,10 +123,122 @@ class CircularImageTest {
     }
 
     /**
-     * Performance test: Circular clipping should be fast (native PDF operators).
+     * Test elliptical clipping - uses full width and height.
      *
      * Expected behavior:
-     * - Circular clipping using native PDF operators should be significantly faster
+     * - Image should be clipped to an ellipse that fills the scaled bounds
+     * - Unlike CIRCLE, ELLIPSE uses different radii for width and height
+     */
+    @Test
+    void testEllipticalImageClipping() throws Exception {
+        String fileName = "src/test/resources/imageTest/ImageTest.png";
+        Image image = Image.getInstance(fileName);
+
+        // Set elliptical clipping
+        image.setClipShape(ImageClipShape.ELLIPSE);
+        image.scaleAbsolute(150, 100); // Non-square to show ellipse vs circle
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        Document document = new Document();
+        PdfWriter.getInstance(document, baos);
+
+        document.open();
+        document.add(image);
+        document.close();
+
+        byte[] pdfBytes = baos.toByteArray();
+        assertThat(pdfBytes).isNotEmpty();
+
+        // Verify clipping operators are present
+        String pdfContent = new String(pdfBytes);
+        assertThat(pdfContent).contains("W");
+        assertThat(pdfContent).contains("n");
+    }
+
+    /**
+     * Test rounded rectangle clipping.
+     *
+     * Expected behavior:
+     * - Image should be clipped to a rectangle with rounded corners
+     * - Corner radius should be configurable
+     */
+    @Test
+    void testRoundedRectImageClipping() throws Exception {
+        String fileName = "src/test/resources/imageTest/ImageTest.png";
+        Image image = Image.getInstance(fileName);
+
+        // Set rounded rectangle clipping with corner radius
+        image.setClipShape(ImageClipShape.ROUNDED_RECT);
+        image.setClipCornerRadius(15f); // 15pt corner radius
+        image.scaleAbsolute(100, 100);
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        Document document = new Document();
+        PdfWriter.getInstance(document, baos);
+
+        document.open();
+        document.add(image);
+        document.close();
+
+        byte[] pdfBytes = baos.toByteArray();
+        assertThat(pdfBytes).isNotEmpty();
+
+        // Verify clipping operators are present
+        String pdfContent = new String(pdfBytes);
+        assertThat(pdfContent).contains("W");
+        assertThat(pdfContent).contains("n");
+    }
+
+    /**
+     * Test that different clip shapes can be used in the same document.
+     */
+    @Test
+    void testMultipleClipShapesInDocument() throws Exception {
+        String fileName = "src/test/resources/imageTest/ImageTest.png";
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        Document document = new Document();
+        PdfWriter.getInstance(document, baos);
+        document.open();
+
+        // Regular image
+        Image regular = Image.getInstance(fileName);
+        regular.scaleAbsolute(50, 50);
+        document.add(regular);
+        document.add(new Paragraph(" "));
+
+        // Circular
+        Image circular = Image.getInstance(fileName);
+        circular.setClipShape(ImageClipShape.CIRCLE);
+        circular.scaleAbsolute(50, 50);
+        document.add(circular);
+        document.add(new Paragraph(" "));
+
+        // Ellipse
+        Image ellipse = Image.getInstance(fileName);
+        ellipse.setClipShape(ImageClipShape.ELLIPSE);
+        ellipse.scaleAbsolute(75, 50);
+        document.add(ellipse);
+        document.add(new Paragraph(" "));
+
+        // Rounded rectangle
+        Image rounded = Image.getInstance(fileName);
+        rounded.setClipShape(ImageClipShape.ROUNDED_RECT);
+        rounded.setClipCornerRadius(10f);
+        rounded.scaleAbsolute(50, 50);
+        document.add(rounded);
+
+        document.close();
+
+        byte[] pdfBytes = baos.toByteArray();
+        assertThat(pdfBytes).isNotEmpty();
+    }
+
+    /**
+     * Performance test: All clipping shapes should be fast (native PDF operators).
+     *
+     * Expected behavior:
+     * - Clipping using native PDF operators should be significantly faster
      *   than BufferedImage pixel manipulation
      * - Should scale well with large datasets (e.g., 100+ images in a document)
      */

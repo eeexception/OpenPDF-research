@@ -1455,9 +1455,14 @@ public class PdfContentByte {
             } else {
                 content.append("q ");
 
-                // Add circular clipping path if specified
-                if (image.getClipShape() == Image.ImageClipShape.CIRCLE) {
+                // Add clipping path based on shape
+                Image.ImageClipShape clipShape = image.getClipShape();
+                if (clipShape == Image.ImageClipShape.CIRCLE) {
                     addCircularClippingPath(content);
+                } else if (clipShape == Image.ImageClipShape.ELLIPSE) {
+                    addEllipticalClippingPath(content);
+                } else if (clipShape == Image.ImageClipShape.ROUNDED_RECT) {
+                    addRoundedRectClippingPath(content, image.getClipCornerRadius());
                 }
 
                 content.append(a).append(' ');
@@ -1609,6 +1614,114 @@ public class PdfContentByte {
                .append(cx).append(' ').append(cy + r).append(" c ");
 
         // Close path, set as clipping path with non-zero winding rule, and end path
+        content.append("W n ");
+    }
+
+    /**
+     * Adds an elliptical clipping path to the content stream.
+     * The ellipse fills the entire unit square (0,0) to (1,1) using four cubic Bézier curves.
+     * Unlike a circle, this uses different radii for width and height.
+     *
+     * @param content the ByteBuffer to append the clipping path to
+     * @since 3.0.1
+     */
+    private void addEllipticalClippingPath(ByteBuffer content) {
+        // Magic constant for control points of Bézier curves
+        float k = 0.5522847498f;
+
+        // Ellipse in unit square with center at (0.5, 0.5)
+        float cx = 0.5f;
+        float cy = 0.5f;
+        float rx = 0.5f; // X radius (full width)
+        float ry = 0.5f; // Y radius (full height)
+
+        // Start at top center (cx, cy + ry) and draw clockwise with 4 Bézier curves
+
+        // Move to top center
+        content.append(cx).append(' ').append(cy + ry).append(" m ");
+
+        // Right arc: top to right
+        content.append(cx + k * rx).append(' ').append(cy + ry).append(' ')
+               .append(cx + rx).append(' ').append(cy + k * ry).append(' ')
+               .append(cx + rx).append(' ').append(cy).append(" c ");
+
+        // Bottom arc: right to bottom
+        content.append(cx + rx).append(' ').append(cy - k * ry).append(' ')
+               .append(cx + k * rx).append(' ').append(cy - ry).append(' ')
+               .append(cx).append(' ').append(cy - ry).append(" c ");
+
+        // Left arc: bottom to left
+        content.append(cx - k * rx).append(' ').append(cy - ry).append(' ')
+               .append(cx - rx).append(' ').append(cy - k * ry).append(' ')
+               .append(cx - rx).append(' ').append(cy).append(" c ");
+
+        // Top arc: left to top
+        content.append(cx - rx).append(' ').append(cy + k * ry).append(' ')
+               .append(cx - k * rx).append(' ').append(cy + ry).append(' ')
+               .append(cx).append(' ').append(cy + ry).append(" c ");
+
+        // Close path, set as clipping path, and end path
+        content.append("W n ");
+    }
+
+    /**
+     * Adds a rounded rectangle clipping path to the content stream.
+     * The rounded rectangle is drawn in a unit square (0,0) to (1,1) with rounded corners.
+     * The corner radius is normalized to the unit square.
+     *
+     * @param content the ByteBuffer to append the clipping path to
+     * @param cornerRadius the corner radius in the transformed coordinate space
+     * @since 3.0.1
+     */
+    private void addRoundedRectClippingPath(ByteBuffer content, float cornerRadius) {
+        // Normalize corner radius to unit square (will be scaled by transformation matrix)
+        // Limit radius to prevent overlap (max is half the smaller dimension)
+        float r = Math.min(cornerRadius / 100f, 0.5f);
+
+        // Magic constant for Bézier curve control points to approximate circular arcs
+        float k = 0.5522847498f;
+
+        float x0 = 0f;
+        float y0 = 0f;
+        float x1 = 1f;
+        float y1 = 1f;
+
+        // Start at top-left corner (after the rounded part)
+        content.append(x0 + r).append(' ').append(y1).append(" m ");
+
+        // Top edge to top-right corner
+        content.append(x1 - r).append(' ').append(y1).append(" l ");
+
+        // Top-right corner arc (clockwise)
+        content.append(x1 - r + k * r).append(' ').append(y1).append(' ')
+               .append(x1).append(' ').append(y1 - r + k * r).append(' ')
+               .append(x1).append(' ').append(y1 - r).append(" c ");
+
+        // Right edge to bottom-right corner
+        content.append(x1).append(' ').append(y0 + r).append(" l ");
+
+        // Bottom-right corner arc (clockwise)
+        content.append(x1).append(' ').append(y0 + r - k * r).append(' ')
+               .append(x1 - r + k * r).append(' ').append(y0).append(' ')
+               .append(x1 - r).append(' ').append(y0).append(" c ");
+
+        // Bottom edge to bottom-left corner
+        content.append(x0 + r).append(' ').append(y0).append(" l ");
+
+        // Bottom-left corner arc (clockwise)
+        content.append(x0 + r - k * r).append(' ').append(y0).append(' ')
+               .append(x0).append(' ').append(y0 + r - k * r).append(' ')
+               .append(x0).append(' ').append(y0 + r).append(" c ");
+
+        // Left edge back to top-left corner
+        content.append(x0).append(' ').append(y1 - r).append(" l ");
+
+        // Top-left corner arc (clockwise)
+        content.append(x0).append(' ').append(y1 - r + k * r).append(' ')
+               .append(x0 + r - k * r).append(' ').append(y1).append(' ')
+               .append(x0 + r).append(' ').append(y1).append(" c ");
+
+        // Close path, set as clipping path, and end path
         content.append("W n ");
     }
 

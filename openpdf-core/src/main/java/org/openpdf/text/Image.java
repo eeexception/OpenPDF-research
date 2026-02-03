@@ -231,21 +231,41 @@ public abstract class Image extends Rectangle {
 
     /**
      * Enum for image clipping shapes.
-     * Allows images to be clipped to specific shapes using native PDF clipping paths.
+     * Allows images to be clipped to specific shapes using native PDF clipping paths
+     * for optimal performance without pixel manipulation.
+     *
+     * <p>By default, images display in their natural rectangular/square shape.
+     * Use clipping shapes to crop images to non-rectangular forms.</p>
      *
      * @since 3.0.1
      */
     public enum ImageClipShape {
         /**
-         * No clipping (default behavior).
+         * No clipping - image displays in natural rectangular/square shape (default).
+         * This is the standard behavior for images.
          */
         NONE,
 
         /**
          * Circular clipping - clips the image to a circle using native PDF operators.
-         * Uses Bézier curves to approximate a perfect circle for optimal performance.
+         * Uses 4 Bézier curves to approximate a perfect circle.
+         * The circle is inscribed in the image bounds (uses the smaller of width/height).
          */
-        CIRCLE
+        CIRCLE,
+
+        /**
+         * Elliptical clipping - clips the image to an ellipse using native PDF operators.
+         * Uses 4 Bézier curves to create an ellipse that fills the entire image bounds.
+         * Unlike CIRCLE, this uses different radii for width and height.
+         */
+        ELLIPSE,
+
+        /**
+         * Rounded rectangle clipping - clips the image to a rectangle with rounded corners.
+         * Corner radius can be set via {@link #setClipCornerRadius(float)}.
+         * Uses arc and line segments to create smooth rounded corners.
+         */
+        ROUNDED_RECT
     }
 
     // member variables
@@ -410,6 +430,15 @@ public abstract class Image extends Rectangle {
      * @since 3.0.1
      */
     protected ImageClipShape clipShape = ImageClipShape.NONE;
+
+    /**
+     * The corner radius for ROUNDED_RECT clipping shape.
+     * Specified in points. Only used when clipShape is ROUNDED_RECT.
+     * Default is 10 points.
+     *
+     * @since 3.0.1
+     */
+    protected float clipCornerRadius = 10f;
 
     // implementation of the Element interface
     /**
@@ -2087,6 +2116,27 @@ public abstract class Image extends Rectangle {
      */
     public void setClipShape(ImageClipShape clipShape) {
         this.clipShape = clipShape != null ? clipShape : ImageClipShape.NONE;
+    }
+
+    /**
+     * Gets the corner radius for ROUNDED_RECT clipping.
+     *
+     * @return the corner radius in points
+     * @since 3.0.1
+     */
+    public float getClipCornerRadius() {
+        return clipCornerRadius;
+    }
+
+    /**
+     * Sets the corner radius for ROUNDED_RECT clipping.
+     * Only applies when clipShape is ROUNDED_RECT.
+     *
+     * @param cornerRadius the corner radius in points (must be positive)
+     * @since 3.0.1
+     */
+    public void setClipCornerRadius(float cornerRadius) {
+        this.clipCornerRadius = Math.max(0, cornerRadius);
     }
 
     private static boolean isJBIG2(int[] array) {

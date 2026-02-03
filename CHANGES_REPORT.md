@@ -375,6 +375,39 @@ None - Test fails as expected (TDD red phase)
 
 **Status:** Step 4 COMPLETE - Ready for Step 5 (Final Verification)
 
+### 2026-02-02 - Extended Implementation: ELLIPSE and ROUNDED_RECT
+**User Request:** Add support for additional clipping shapes
+**Rationale:** Enum with only NONE and CIRCLE appeared incomplete
+
+**TDD Process Followed:**
+1. **Red Phase:** Added 3 new failing tests
+   - testEllipticalImageClipping()
+   - testRoundedRectImageClipping()
+   - testMultipleClipShapesInDocument()
+   - Result: 6 compilation errors (expected)
+
+2. **Green Phase:** Implemented features
+   - Added ELLIPSE and ROUNDED_RECT to ImageClipShape enum
+   - Added clipCornerRadius field and getter/setter
+   - Implemented addEllipticalClippingPath() method
+   - Implemented addRoundedRectClippingPath() method
+   - Updated addImage() to handle all shapes
+
+**Test Results:**
+```
+CircularImageTest: 7/7 PASS ✓ (added 3 new tests)
+ImageTest: 9/9 PASS ✓ (no regressions)
+Total: 16/16 tests passing
+```
+
+**Complete Feature Set:**
+- ✅ NONE (rectangular/square - default)
+- ✅ CIRCLE (inscribed circle using smaller dimension)
+- ✅ ELLIPSE (fills entire bounds with different radii)
+- ✅ ROUNDED_RECT (configurable corner radius)
+
+**Status:** Extended implementation COMPLETE
+
 ---
 
 ## Files Changed
@@ -382,16 +415,20 @@ None - Test fails as expected (TDD red phase)
 ### Source Files Modified:
 
 1. **Image.java** (`org.openpdf.text.Image`)
-   - Added `ImageClipShape` enum (lines 237-252)
-   - Added `clipShape` field (line 417)
-   - Added `getClipShape()` method (lines 2086-2094)
-   - Added `setClipShape()` method (lines 2096-2108)
-   - Total additions: ~40 lines
+   - Added `ImageClipShape` enum with 4 values: NONE, CIRCLE, ELLIPSE, ROUNDED_RECT
+   - Added `clipShape` field (default: NONE)
+   - Added `clipCornerRadius` field (default: 10f)
+   - Added `getClipShape()` and `setClipShape()` methods
+   - Added `getClipCornerRadius()` and `setClipCornerRadius()` methods
+   - Comprehensive JavaDoc for all shapes
+   - Total additions: ~80 lines
 
 2. **PdfContentByte.java** (`org.openpdf.text.pdf.PdfContentByte`)
-   - Modified `addImage()` to check for circular clipping (lines 1459-1463)
-   - Added `addCircularClippingPath()` helper method (lines 1571-1622)
-   - Total additions: ~56 lines
+   - Modified `addImage()` to handle all clip shapes (CIRCLE, ELLIPSE, ROUNDED_RECT)
+   - Added `addCircularClippingPath()` - 4 Bézier curves for circle
+   - Added `addEllipticalClippingPath()` - 4 Bézier curves for ellipse
+   - Added `addRoundedRectClippingPath()` - line segments + arc curves
+   - Total additions: ~150 lines
 
 ### Test Files Created:
 
