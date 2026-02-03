@@ -15,7 +15,42 @@ Implementation of native, high-performance circular image clipping using PDF vec
 - Scalability: Should scale linearly
 
 ## Design Decisions
-(To be documented during implementation)
+
+### API Design: Enum-Based Approach (Selected)
+**Decision Date:** 2026-02-02
+**Status:** Approved by user
+
+**Problem:** Initial design used `image.setCircular(boolean)` which is not extensible for future shapes (ellipse, rounded rectangles, etc.)
+
+**Solution:** Enum-based approach for shape selection
+```java
+public enum ImageClipShape {
+    NONE,    // Default - no clipping
+    CIRCLE   // Circular clipping
+    // Future: ELLIPSE, ROUNDED_RECT, etc.
+}
+
+// Usage:
+image.setClipShape(ImageClipShape.CIRCLE);
+```
+
+**Alternatives Considered:**
+1. ❌ `setCircular(boolean)` - Not extensible, violates Open/Closed Principle
+2. ✅ **Enum-Based** - Simple, type-safe, extensible (SELECTED)
+3. ⚪ Strategy Pattern - Most flexible but too complex for current needs
+4. ⚪ Factory Pattern - Middle ground, deferred for future if needed
+
+**Rationale:**
+- Simple API for current use case (circles only)
+- Easy to extend: Add new enum values for new shapes
+- Type-safe and clear intent
+- Backward compatible (NONE is default)
+- Can evolve to strategy pattern later if complex shapes need parameters
+
+**Impact:**
+- Image class: Add `ImageClipShape` enum and `setClipShape()` method
+- PdfContentByte: Check clip shape and inject appropriate PDF operators
+- Tests: Use `image.setClipShape(ImageClipShape.CIRCLE)` instead of `setCircular(true)`
 
 ## TDD Log
 
@@ -118,15 +153,22 @@ Table 'OS/2' does not exist in /System/Library/Fonts/Courier.ttc
 **Build Result:** COMPILATION FAILURE (Expected - TDD Red Phase)
 ```
 [ERROR] cannot find symbol
-  symbol:   method setCircular(boolean)
-  location: variable image of type org.openpdf.text.Image
+  symbol:   class ImageClipShape
+  location: class org.openpdf.text.Image
+[ERROR] cannot find symbol
+  symbol:   variable ImageClipShape
 ```
 
 **Analysis:**
-- 3 compilation errors at lines 39, 76, 143 in CircularImageTest.java
-- All errors are due to missing `setCircular()` method on Image class
+- 4 compilation errors at lines 9, 43, 80, 147 in CircularImageTest.java
+- Errors are due to missing `ImageClipShape` enum and `setClipShape()` method
 - This confirms the feature doesn't exist and needs implementation
-- Test successfully demonstrates the desired API: `image.setCircular(true)`
+- Test successfully demonstrates the desired API: `image.setClipShape(ImageClipShape.CIRCLE)`
+
+**Design Update:**
+- Initial API `setCircular(boolean)` replaced with enum-based approach
+- User approved enum-based design for better extensibility
+- Updated tests to use `ImageClipShape.CIRCLE` instead of boolean flag
 
 #### Blockers:
 None - Test fails as expected (TDD red phase)
@@ -216,6 +258,27 @@ None - Test fails as expected (TDD red phase)
 - Clear failure confirms no existing implementation
 
 **Status:** Step 2 COMPLETE - Awaiting user confirmation to proceed to Step 3
+
+### 2026-02-02 - API Design Review & Update
+**Issue Raised by User:** `setCircular(boolean)` not extensible for future shapes
+**Discussion:** Evaluated 3 design alternatives:
+1. Boolean flag (not extensible)
+2. Enum-based (simple, extensible)
+3. Strategy pattern (complex, flexible)
+
+**Decision:** Enum-based approach approved by user
+**API Change:**
+```java
+// Before: image.setCircular(true);
+// After:  image.setClipShape(ImageClipShape.CIRCLE);
+```
+
+**Test Updated:** CircularImageTest.java modified to use enum-based API
+**Test Rerun:** Still fails as expected (4 compilation errors)
+- Missing ImageClipShape enum
+- Missing setClipShape() method
+
+**Status:** Design finalized, tests updated, ready for Step 3
 
 ---
 

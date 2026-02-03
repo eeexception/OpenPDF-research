@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import org.junit.jupiter.api.Test;
+import org.openpdf.text.Image.ImageClipShape;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.PdfWriter;
 
@@ -14,6 +15,9 @@ import org.openpdf.text.pdf.PdfWriter;
  *
  * This test suite validates that images can be rendered with circular clipping
  * using native PDF clipping paths instead of expensive BufferedImage pixel manipulation.
+ *
+ * Design: Uses enum-based API (ImageClipShape) for extensibility.
+ * Future shapes can be added to the enum without breaking existing code.
  */
 class CircularImageTest {
 
@@ -21,7 +25,7 @@ class CircularImageTest {
      * Test that a rectangular image can be rendered with circular clipping.
      *
      * Expected behavior:
-     * - Image should have a method to enable circular clipping (e.g., setCircular(true))
+     * - Image should support ImageClipShape.CIRCLE for circular clipping
      * - The generated PDF should contain native PDF clipping operators (W, n)
      * - The clipping should be applied before the image is drawn
      *
@@ -34,9 +38,9 @@ class CircularImageTest {
         Image image = Image.getInstance(fileName);
         assertNotNull(image);
 
-        // Set the image to use circular clipping
-        // This method doesn't exist yet - test should fail here
-        image.setCircular(true);
+        // Set the image to use circular clipping using enum-based API
+        // This enum and method don't exist yet - test should fail here
+        image.setClipShape(ImageClipShape.CIRCLE);
 
         // Scale the image to a reasonable size
         image.scaleAbsolute(100, 100);
@@ -72,8 +76,8 @@ class CircularImageTest {
         String fileName = "src/test/resources/imageTest/ImageTest.png";
         Image image = Image.getInstance(fileName);
 
-        // Test with different sizes
-        image.setCircular(true);
+        // Test with different sizes using enum-based API
+        image.setClipShape(ImageClipShape.CIRCLE);
         image.scaleAbsolute(50, 50);
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -140,7 +144,7 @@ class CircularImageTest {
         // Add 50 circular images to test performance
         for (int i = 0; i < 50; i++) {
             Image image = Image.getInstance(fileName);
-            image.setCircular(true);
+            image.setClipShape(ImageClipShape.CIRCLE);
             image.scaleAbsolute(50, 50);
             document.add(image);
             document.add(new Paragraph(" ")); // Add spacing
