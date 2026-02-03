@@ -1454,6 +1454,18 @@ public class PdfContentByte {
                 addTemplate(template, a / w, b / w, c / h, d / h, e, f);
             } else {
                 content.append("q ");
+                if (image.getClipShape() != Image.ClipShape.NONE) {
+                    float cx = e + a / 2;
+                    float cy = f + d / 2;
+                    if (image.getClipShape() == Image.ClipShape.CIRCLE) {
+                        float radius = Math.min(Math.abs(a), Math.abs(d)) / 2;
+                        circle(cx, cy, radius);
+                    } else {
+                        ellipse(e, f, e + a, f + d);
+                    }
+                    clip();
+                    newPath();
+                }
                 content.append(a).append(' ');
                 content.append(b).append(' ');
                 content.append(c).append(' ');

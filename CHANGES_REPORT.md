@@ -29,9 +29,8 @@ Measurements will be captured in Step 5 (100-image stress test).
 |---|---|---|---|
 | 1 | 2026-02-02 | Baseline test run (openpdf-core) | 2029 tests, 0 failures, 3 pre-existing errors (FontTest / macOS Courier.ttc), 3 skipped |
 | 2 | 2026-02-02 | Write `CircularImageClipTest` (4 tests) + stub API (enum + field + get/set + copy ctor) | **4 run · 3 FAIL · 1 pass** — exactly the expected TDD state (see below) |
-| 3 | — | Implement clip injection in `PdfContentByte.addImage` | *Pending* |
-| 4 | — | Implement clip injection in `PdfContentByte.addImage` | *Pending — test should pass* |
-| 5 | — | Full regression + 100-image perf test | *Pending* |
+| 3 | 2026-02-02 | Implement clip injection in `PdfContentByte.addImage` | 10-line block inserted between `q` and `cm`. All 4 TDD tests **PASS** (4 run · 0 fail · 0 error). |
+| 4 | — | Full regression + 100-image perf test | *Pending* |
 
 ---
 
@@ -41,6 +40,7 @@ Measurements will be captured in Step 5 (100-image stress test).
 |---|---|---|---|
 | 1 | 2026-02-02 | Step 1 — Discovery & Baseline | Repository mapped. Build green (`compile` phase). 2029 tests baseline recorded. Key files identified (see below). |
 | 2 | 2026-02-02 | Step 2 — TDD test + stub API | `CircularImageClipTest` written (4 tests). Minimal stub added to `Image.java` (enum, field, accessor, copy-ctor line). Test compiled and executed. **3 of 4 tests fail** — the clip-operator assertions correctly report the absence of `W` in the content stream. `plainImageHasNoClipOperator` passes (regression baseline). Actual content stream captured in output below. |
+| 3 | 2026-02-02 | Step 4 — Implementation | 10-line conditional block inserted in `PdfContentByte.addImage` between `q` and `cm`. Re-ran `CircularImageClipTest`: **4 run · 0 fail · 0 error**. All TDD tests green. |
 
 ### Key file map (relative to repo root)
 
