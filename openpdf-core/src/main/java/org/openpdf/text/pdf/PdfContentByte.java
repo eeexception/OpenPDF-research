@@ -1114,8 +1114,8 @@ public class PdfContentByte {
                 setColorStroke(ct);
             }
             ccol = ct;
-            moveTo(l, t - wt / 2f);
-            lineTo(r, t - wt / 2f);
+            moveTo(l, t);
+            lineTo(r, t);
             stroke();
         }
 
@@ -1133,8 +1133,8 @@ public class PdfContentByte {
                 }
                 ccol = cb;
             }
-            moveTo(r, b + wb / 2f);
-            lineTo(l, b + wb / 2f);
+            moveTo(r, b);
+            lineTo(l, b);
             stroke();
         }
 
@@ -1154,8 +1154,8 @@ public class PdfContentByte {
             }
             boolean bt = compareColors(ct, cr);
             boolean bb = compareColors(cb, cr);
-            moveTo(r - wr / 2f, bt ? t : t - wt);
-            lineTo(r - wr / 2f, bb ? b : b + wb);
+            moveTo(r, bt ? t : t - wt);
+            lineTo(r, bb ? b : b + wb);
             stroke();
             if (!bt || !bb) {
                 cdefi = true;
@@ -1194,8 +1194,8 @@ public class PdfContentByte {
             }
             boolean bt = compareColors(ct, cl);
             boolean bb = compareColors(cb, cl);
-            moveTo(l + wl / 2f, bt ? t : t - wt);
-            lineTo(l + wl / 2f, bb ? b : b + wb);
+            moveTo(l, bt ? t : t - wt);
+            lineTo(l, bb ? b : b + wb);
             stroke();
             if (!bt || !bb) {
                 if (!cdefi || !compareColors(cfil, cl)) {

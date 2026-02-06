@@ -17,13 +17,12 @@ import org.junit.jupiter.api.Test;
 /**
  * TDD tests for the variable border coordinate shift bug.
  *
- * The fix is in PdfPRow.writeBorderAndBackground(): when variable borders are used,
- * the rectangle is expanded by half the border width on each side before being passed
- * to variableRectangle(). This compensates for variableRectangle()'s inward drawing,
- * so the final visual output aligns with the normal border path.
+ * The fix is in PdfContentByte.variableRectangle(): strokes are now centered
+ * on the rectangle edges (matching the non-variable border path), instead of
+ * being drawn inward by half the border width.
  *
- * The public API (variableRectangle, getEffectivePadding) is NOT modified —
- * the fix is internal to PdfPRow.
+ * PdfPCell.getEffectivePadding*() is also fixed to use ÷2 for both variable
+ * and non-variable borders, since both now center strokes on edges.
  */
 class VariableBorderCoordinateTest {
 
@@ -165,11 +164,11 @@ class VariableBorderCoordinateTest {
     }
 
     /**
-     * Verifies that variableRectangle() itself is NOT changed — it still draws
-     * borders inward (its public API behavior is preserved).
+     * Verifies that variableRectangle() now centers strokes on the edges,
+     * consistent with the non-variable border path.
      */
     @Test
-    void variableRectanglePublicApiPreservesInwardDrawing() {
+    void variableRectangleCentersStrokesOnEdges() {
         float left = 100f, bottom = 200f, right = 300f, top = 400f;
         float w = 5f;
 
@@ -183,29 +182,28 @@ class VariableBorderCoordinateTest {
         String content = cb.getInternalBuffer().toString();
         List<float[]> moveToCoords = extractCoordinates(content, "m");
 
-        // variableRectangle() SHOULD still draw inward (public API unchanged):
-        // top at t - wt/2, bottom at b + wb/2, right at r - wr/2, left at l + wl/2
+        // variableRectangle() centers strokes on edges:
+        // top at t, bottom at b, right at r, left at l
         assertThat(moveToCoords.get(0)[1])
-                .as("variableRectangle() should still draw top border inward at t - w/2")
-                .isEqualTo(top - w / 2f);
+                .as("variableRectangle() should draw top border centered at t")
+                .isEqualTo(top);
         assertThat(moveToCoords.get(1)[1])
-                .as("variableRectangle() should still draw bottom border inward at b + w/2")
-                .isEqualTo(bottom + w / 2f);
+                .as("variableRectangle() should draw bottom border centered at b")
+                .isEqualTo(bottom);
         assertThat(moveToCoords.get(2)[0])
-                .as("variableRectangle() should still draw right border inward at r - w/2")
-                .isEqualTo(right - w / 2f);
+                .as("variableRectangle() should draw right border centered at r")
+                .isEqualTo(right);
         assertThat(moveToCoords.get(3)[0])
-                .as("variableRectangle() should still draw left border inward at l + w/2")
-                .isEqualTo(left + w / 2f);
+                .as("variableRectangle() should draw left border centered at l")
+                .isEqualTo(left);
     }
 
     /**
-     * Verifies that getEffectivePadding() public API is preserved.
-     * Variable borders: divides by 1 (full border width as padding).
-     * Non-variable: divides by 2 (half border width as padding).
+     * Verifies that getEffectivePadding() uses ÷2 for both variable and
+     * non-variable borders, since both now center strokes on edges.
      */
     @Test
-    void effectivePaddingPublicApiIsPreserved() {
+    void effectivePaddingUsesHalfWidthForBothModes() {
         PdfPCell varCell = new PdfPCell();
         varCell.setBorderWidth(10f);
         varCell.setUseVariableBorders(true);
@@ -217,23 +215,26 @@ class VariableBorderCoordinateTest {
         normCell.setUseBorderPadding(true);
         normCell.setPaddingLeft(0);
 
-        // Variable borders: borderWidth / 1 = 10
+        // Both modes: borderWidth / 2 = 5
         assertThat(varCell.getEffectivePaddingLeft())
-                .as("Variable border effective padding should use full border width (÷1)")
-                .isEqualTo(10f);
+                .as("Variable border effective padding should use half border width (÷2)")
+                .isEqualTo(5f);
 
-        // Non-variable borders: borderWidth / 2 = 5
         assertThat(normCell.getEffectivePaddingLeft())
                 .as("Non-variable border effective padding should use half border width (÷2)")
                 .isEqualTo(5f);
+
+        assertThat(varCell.getEffectivePaddingLeft())
+                .as("Both modes should produce the same effective padding")
+                .isEqualTo(normCell.getEffectivePaddingLeft());
     }
 
     /**
      * Verifies that getEffectivePadding() with different per-side widths
-     * preserves the original behavior (full width for variable borders).
+     * uses half width (÷2) for variable borders.
      */
     @Test
-    void effectivePaddingPerSidePreservesOriginalBehavior() {
+    void effectivePaddingPerSideUsesHalfWidth() {
         PdfPCell cell = new PdfPCell();
         cell.setUseVariableBorders(true);
         cell.setUseBorderPadding(true);
@@ -246,11 +247,11 @@ class VariableBorderCoordinateTest {
         cell.setBorderWidthLeft(12f);
         cell.setBorderWidthRight(6f);
 
-        // Variable borders divide by 1 — full width as padding
-        assertThat(cell.getEffectivePaddingTop()).isEqualTo(4f);
-        assertThat(cell.getEffectivePaddingBottom()).isEqualTo(8f);
-        assertThat(cell.getEffectivePaddingLeft()).isEqualTo(12f);
-        assertThat(cell.getEffectivePaddingRight()).isEqualTo(6f);
+        // Variable borders divide by 2 — half width as padding
+        assertThat(cell.getEffectivePaddingTop()).isEqualTo(2f);
+        assertThat(cell.getEffectivePaddingBottom()).isEqualTo(4f);
+        assertThat(cell.getEffectivePaddingLeft()).isEqualTo(6f);
+        assertThat(cell.getEffectivePaddingRight()).isEqualTo(3f);
     }
 
     // ==================== HELPER METHODS ====================
