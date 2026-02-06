@@ -12,14 +12,15 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests that verify the fundamental behaviors of variable and non-variable borders
- * are correct and preserved after the coordinate-shift fix.
+ * are correct and preserved.
  *
  * Variable borders: allow per-side styling (width, color), render each side
- * individually via moveTo/lineTo, using saveState/restoreState and butt line caps.
+ * individually via moveTo/lineTo with inward-drawn strokes, using
+ * saveState/restoreState and butt line caps.
  *
  * Non-variable borders: uniform styling, render as a single rectangle path
  * for BOX borders or individual moveTo/lineTo for partial borders, with a
- * single stroke call.
+ * single stroke call and strokes centered on the path edges.
  */
 class VariableBorderBehaviorTest {
 
@@ -92,7 +93,6 @@ class VariableBorderBehaviorTest {
         String content = drawNonVariable(Rectangle.BOX, 5f, null);
 
         // rectangle(x1, y1, x2-x1, y2-y1) → "100 200 200 200 re"
-        // Note: PdfContentByte writes integer-valued floats without decimal point
         assertThat(content).contains("100 200 200 200 re");
     }
 
@@ -215,10 +215,9 @@ class VariableBorderBehaviorTest {
         // Should have 4 different color settings (one per side)
         assertThat(colorCommands).hasSize(4);
 
-        // Red=top: "1 0 0 RG", Green=bottom: "0 1 0 RG" (approx),
-        // Blue=right: "0 0 1 RG", Yellow=left: "1 1 0 RG"
-        assertThat(content).contains("1 0 0 RG");   // red (top)
-        assertThat(content).contains("0 0 1 RG");   // blue (right)
+        // Red=top: "1 0 0 RG", Blue=right: "0 0 1 RG"
+        assertThat(content).contains("1 0 0 RG");
+        assertThat(content).contains("0 0 1 RG");
     }
 
     /**
@@ -233,67 +232,35 @@ class VariableBorderBehaviorTest {
         long strokeCount = countOccurrences(content, "S\n");
         assertThat(strokeCount).isEqualTo(2)
                 .as("Only 2 sides with width > 0 should produce 2 strokes");
-
-        // Verify top border is drawn at y=TOP
-        List<float[]> moveToCoords = extractCoordinates(content, "m");
-        assertThat(moveToCoords.get(0)[1]).isEqualTo(TOP)
-                .as("Top border should be drawn at y=TOP");
     }
 
     /**
-     * Variable border stroke for each side should be drawn at the correct edge.
-     * Top at y=TOP, Bottom at y=BOTTOM, Right at x=RIGHT, Left at x=LEFT.
+     * Variable borders render strokes inward (this is their documented behavior).
+     * Top at t - wt/2, bottom at b + wb/2, right at r - wr/2, left at l + wl/2.
      */
     @Test
-    void variableBorderStrokesAreCenteredOnRectangleEdges() {
-        String content = drawVariable(5f, 5f, 5f, 5f, null, null, null, null);
+    void variableBorderStrokesAreDrawnInward() {
+        float w = 5f;
+        String content = drawVariable(w, w, w, w, null, null, null, null);
 
         List<float[]> moveToCoords = extractCoordinates(content, "m");
         List<float[]> lineToCoords = extractCoordinates(content, "l");
 
-        // Top: moveTo(LEFT, TOP), lineTo(RIGHT, TOP)
-        assertThat(moveToCoords.get(0)).containsExactly(LEFT, TOP);
-        assertThat(lineToCoords.get(0)).containsExactly(RIGHT, TOP);
+        // Top: moveTo(LEFT, TOP - w/2), lineTo(RIGHT, TOP - w/2)
+        assertThat(moveToCoords.get(0)).containsExactly(LEFT, TOP - w / 2f);
+        assertThat(lineToCoords.get(0)).containsExactly(RIGHT, TOP - w / 2f);
 
-        // Bottom: moveTo(RIGHT, BOTTOM), lineTo(LEFT, BOTTOM)
-        assertThat(moveToCoords.get(1)).containsExactly(RIGHT, BOTTOM);
-        assertThat(lineToCoords.get(1)).containsExactly(LEFT, BOTTOM);
+        // Bottom: moveTo(RIGHT, BOTTOM + w/2), lineTo(LEFT, BOTTOM + w/2)
+        assertThat(moveToCoords.get(1)).containsExactly(RIGHT, BOTTOM + w / 2f);
+        assertThat(lineToCoords.get(1)).containsExactly(LEFT, BOTTOM + w / 2f);
 
-        // Right: moveTo(RIGHT, TOP), lineTo(RIGHT, BOTTOM) — same color as top, so bt=true
-        assertThat(moveToCoords.get(2)[0]).isEqualTo(RIGHT);
-        assertThat(lineToCoords.get(2)[0]).isEqualTo(RIGHT);
+        // Right: moveTo(RIGHT - w/2, TOP), lineTo(RIGHT - w/2, BOTTOM) — same color, bt=true
+        assertThat(moveToCoords.get(2)[0]).isEqualTo(RIGHT - w / 2f);
+        assertThat(lineToCoords.get(2)[0]).isEqualTo(RIGHT - w / 2f);
 
-        // Left: moveTo(LEFT, TOP), lineTo(LEFT, BOTTOM)
-        assertThat(moveToCoords.get(3)[0]).isEqualTo(LEFT);
-        assertThat(lineToCoords.get(3)[0]).isEqualTo(LEFT);
-    }
-
-    /**
-     * When all four sides have the same width and no color, the
-     * non-variable BOX path and variable path should produce strokes
-     * at the same edge positions (no coordinate shift).
-     */
-    @Test
-    void variableAndNonVariableProduceSameEdgePositionsForUniformBorder() {
-        float width = 5f;
-
-        // Non-variable BOX: rectangle at (LEFT, BOTTOM, width, height) means
-        // strokes centered at x=LEFT, x=RIGHT, y=BOTTOM, y=TOP
-        String nonVarContent = drawNonVariable(Rectangle.BOX, width, null);
-        assertThat(nonVarContent).contains("100 200 200 200 re");
-
-        // Variable: individual strokes should also be at the same edges
-        String varContent = drawVariable(width, width, width, width, null, null, null, null);
-        List<float[]> moveToCoords = extractCoordinates(varContent, "m");
-
-        // Top at y=TOP (same as rectangle's top edge)
-        assertThat(moveToCoords.get(0)[1]).isEqualTo(TOP);
-        // Bottom at y=BOTTOM (same as rectangle's bottom edge)
-        assertThat(moveToCoords.get(1)[1]).isEqualTo(BOTTOM);
-        // Right at x=RIGHT
-        assertThat(moveToCoords.get(2)[0]).isEqualTo(RIGHT);
-        // Left at x=LEFT
-        assertThat(moveToCoords.get(3)[0]).isEqualTo(LEFT);
+        // Left: moveTo(LEFT + w/2, TOP), lineTo(LEFT + w/2, BOTTOM)
+        assertThat(moveToCoords.get(3)[0]).isEqualTo(LEFT + w / 2f);
+        assertThat(lineToCoords.get(3)[0]).isEqualTo(LEFT + w / 2f);
     }
 
     // ==================== CORNER FILL TESTS (VARIABLE ONLY) ====================
@@ -317,7 +284,6 @@ class VariableBorderBehaviorTest {
     void variableBordersWithSameColorDoNotProduceCornerFills() {
         String content = drawVariable(5f, 5f, 5f, 5f, Color.RED, Color.RED, Color.RED, Color.RED);
 
-        // Count fill operations — should be 0 for same-color borders
         long fillCount = countOccurrences(content, "f\n");
         assertThat(fillCount).isZero()
                 .as("Same color on all borders should NOT produce corner fills");
@@ -325,48 +291,50 @@ class VariableBorderBehaviorTest {
 
     /**
      * When adjacent borders have different colors, the right border y-range
-     * should stop at the inner edge of the top/bottom strokes (half border width).
+     * should stop at the full top border width (t - wt), which is the
+     * original variableRectangle() inward-drawing behavior.
      */
     @Test
-    void variableBorderCornerVerticalRangeAccountsForHalfWidth() {
+    void variableBorderCornerVerticalRangeUsesFullWidth() {
         float w = 6f;
         String content = drawVariable(w, w, w, w, Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW);
 
         List<float[]> moveToCoords = extractCoordinates(content, "m");
 
-        // The right border stroke (3rd moveTo, index 2) should start at
-        // TOP - w/2 when top and right have different colors
+        // Right border stroke (3rd moveTo): when top and right colors differ,
+        // the y-start should be TOP - w (full top border width offset)
         float[] rightStart = moveToCoords.get(2);
-        assertThat(rightStart[0]).isEqualTo(RIGHT);
-        assertThat(rightStart[1]).isEqualTo(TOP - w / 2f)
-                .as("Right border should start at inner edge of top stroke (TOP - width/2)");
+        assertThat(rightStart[0]).isEqualTo(RIGHT - w / 2f);
+        assertThat(rightStart[1]).isEqualTo(TOP - w)
+                .as("Right border y-start at TOP - full top border width (inward behavior)");
     }
 
     // ==================== EFFECTIVE PADDING TESTS ====================
 
     /**
-     * Variable borders: effective padding should account for half the border
-     * width on each side (since stroke is centered on edge).
+     * Variable borders: effective padding uses full border width (÷1),
+     * because borders are drawn fully inward.
      */
     @Test
-    void variableBorderEffectivePaddingUsesHalfBorderWidth() {
+    void variableBorderEffectivePaddingUsesFullBorderWidth() {
         PdfPCell cell = createCell(true, 10f);
 
-        // With centered strokes, half the border (5pt) is inside
-        assertThat(cell.getEffectivePaddingTop()).isEqualTo(5f + cell.getPaddingTop());
-        assertThat(cell.getEffectivePaddingBottom()).isEqualTo(5f + cell.getPaddingBottom());
-        assertThat(cell.getEffectivePaddingLeft()).isEqualTo(5f + cell.getPaddingLeft());
-        assertThat(cell.getEffectivePaddingRight()).isEqualTo(5f + cell.getPaddingRight());
+        // Variable borders: full width inside → ÷1
+        assertThat(cell.getEffectivePaddingTop()).isEqualTo(10f + cell.getPaddingTop());
+        assertThat(cell.getEffectivePaddingBottom()).isEqualTo(10f + cell.getPaddingBottom());
+        assertThat(cell.getEffectivePaddingLeft()).isEqualTo(10f + cell.getPaddingLeft());
+        assertThat(cell.getEffectivePaddingRight()).isEqualTo(10f + cell.getPaddingRight());
     }
 
     /**
-     * Non-variable borders: effective padding should also account for half
-     * the border width (same behavior as variable).
+     * Non-variable borders: effective padding uses half border width (÷2),
+     * because borders are centered on the edge (half inside, half outside).
      */
     @Test
     void nonVariableBorderEffectivePaddingUsesHalfBorderWidth() {
         PdfPCell cell = createCell(false, 10f);
 
+        // Non-variable: half width inside → ÷2
         assertThat(cell.getEffectivePaddingTop()).isEqualTo(5f + cell.getPaddingTop());
         assertThat(cell.getEffectivePaddingBottom()).isEqualTo(5f + cell.getPaddingBottom());
         assertThat(cell.getEffectivePaddingLeft()).isEqualTo(5f + cell.getPaddingLeft());
@@ -375,10 +343,10 @@ class VariableBorderBehaviorTest {
 
     /**
      * Variable borders with different widths per side: effective padding
-     * should use each side's own border width / 2.
+     * should use each side's own full border width.
      */
     @Test
-    void variableBorderEffectivePaddingUsesPerSideHalfWidth() {
+    void variableBorderEffectivePaddingUsesPerSideFullWidth() {
         PdfPCell cell = new PdfPCell();
         cell.setUseVariableBorders(true);
         cell.setUseBorderPadding(true);
@@ -391,10 +359,10 @@ class VariableBorderBehaviorTest {
         cell.setBorderWidthLeft(12f);
         cell.setBorderWidthRight(6f);
 
-        assertThat(cell.getEffectivePaddingTop()).isEqualTo(2f);     // 4/2
-        assertThat(cell.getEffectivePaddingBottom()).isEqualTo(4f);  // 8/2
-        assertThat(cell.getEffectivePaddingLeft()).isEqualTo(6f);    // 12/2
-        assertThat(cell.getEffectivePaddingRight()).isEqualTo(3f);   // 6/2
+        assertThat(cell.getEffectivePaddingTop()).isEqualTo(4f);     // 4/1
+        assertThat(cell.getEffectivePaddingBottom()).isEqualTo(8f);  // 8/1
+        assertThat(cell.getEffectivePaddingLeft()).isEqualTo(12f);   // 12/1
+        assertThat(cell.getEffectivePaddingRight()).isEqualTo(6f);   // 6/1
     }
 
     /**
@@ -421,9 +389,6 @@ class VariableBorderBehaviorTest {
 
     // ==================== HELPER METHODS ====================
 
-    /**
-     * Draws a non-variable border rectangle and returns the content stream.
-     */
     private String drawNonVariable(int borderSides, float width, Color color) {
         PdfContentByte cb = new PdfContentByte(null);
         Rectangle rect = new Rectangle(LEFT, BOTTOM, RIGHT, TOP);
@@ -436,9 +401,6 @@ class VariableBorderBehaviorTest {
         return cb.getInternalBuffer().toString();
     }
 
-    /**
-     * Draws a variable border rectangle with per-side widths and colors.
-     */
     private String drawVariable(float wTop, float wBottom, float wRight, float wLeft,
             Color cTop, Color cBottom, Color cRight, Color cLeft) {
         PdfContentByte cb = new PdfContentByte(null);
@@ -466,9 +428,6 @@ class VariableBorderBehaviorTest {
         return cb.getInternalBuffer().toString();
     }
 
-    /**
-     * Creates a PdfPCell with border padding enabled and uniform border width.
-     */
     private PdfPCell createCell(boolean useVariableBorders, float borderWidth) {
         PdfPCell cell = new PdfPCell();
         cell.setBorderWidth(borderWidth);
@@ -479,9 +438,6 @@ class VariableBorderBehaviorTest {
         return cell;
     }
 
-    /**
-     * Extracts [x, y] coordinates from PDF content stream operators.
-     */
     private List<float[]> extractCoordinates(String content, String operator) {
         List<float[]> coords = new ArrayList<>();
         Pattern pattern = Pattern.compile("([\\d.]+)\\s+([\\d.]+)\\s+" + operator + "\\b");
@@ -494,9 +450,6 @@ class VariableBorderBehaviorTest {
         return coords;
     }
 
-    /**
-     * Extracts all line width values ("w" operator) from the content stream.
-     */
     private List<Float> extractLineWidths(String content) {
         List<Float> widths = new ArrayList<>();
         Pattern pattern = Pattern.compile("([\\d.]+)\\s+w\\b");
@@ -507,9 +460,6 @@ class VariableBorderBehaviorTest {
         return widths;
     }
 
-    /**
-     * Extracts all RGB stroke color commands from the content stream.
-     */
     private List<String> extractRGBColorCommands(String content) {
         List<String> commands = new ArrayList<>();
         Pattern pattern = Pattern.compile("[\\d.]+\\s+[\\d.]+\\s+[\\d.]+\\s+RG");
@@ -520,9 +470,6 @@ class VariableBorderBehaviorTest {
         return commands;
     }
 
-    /**
-     * Counts occurrences of a substring in the content stream.
-     */
     private long countOccurrences(String content, String target) {
         int count = 0;
         int idx = 0;

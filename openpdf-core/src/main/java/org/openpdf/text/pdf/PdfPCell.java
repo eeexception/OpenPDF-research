@@ -348,7 +348,7 @@ public class PdfPCell extends Rectangle {
      */
     public float getEffectivePaddingLeft() {
         if (isUseBorderPadding()) {
-            float border = getBorderWidthLeft() / 2f;
+            float border = getBorderWidthLeft() / (isUseVariableBorders() ? 1f : 2f);
             return paddingLeft + border;
         }
         return paddingLeft;
@@ -378,7 +378,7 @@ public class PdfPCell extends Rectangle {
      */
     public float getEffectivePaddingRight() {
         if (isUseBorderPadding()) {
-            float border = getBorderWidthRight() / 2f;
+            float border = getBorderWidthRight() / (isUseVariableBorders() ? 1f : 2f);
             return paddingRight + border;
         }
         return paddingRight;
@@ -410,7 +410,7 @@ public class PdfPCell extends Rectangle {
      */
     public float getEffectivePaddingTop() {
         if (isUseBorderPadding()) {
-            float border = getBorderWidthTop() / 2f;
+            float border = getBorderWidthTop() / (isUseVariableBorders() ? 1f : 2f);
             return paddingTop + border;
         }
         return paddingTop;
@@ -442,7 +442,7 @@ public class PdfPCell extends Rectangle {
      */
     public float getEffectivePaddingBottom() {
         if (isUseBorderPadding()) {
-            float border = getBorderWidthBottom() / 2f;
+            float border = getBorderWidthBottom() / (isUseVariableBorders() ? 1f : 2f);
             return paddingBottom + border;
         }
         return paddingBottom;

@@ -253,6 +253,16 @@ public class PdfPRow {
                 // Clone non-position parameters except for the background color
                 newRect.cloneNonPositionParameters(cell);
                 newRect.setBackgroundColor(null);
+                // When using variable borders, expand the rectangle by half the border
+                // width on each side. variableRectangle() draws strokes inward (aligned
+                // to the inner edge), while the normal path centers strokes on the edge.
+                // Expanding compensates for this, so both paths produce aligned borders.
+                if (newRect.isUseVariableBorders()) {
+                    newRect.setLeft(left - newRect.getBorderWidthLeft() / 2f);
+                    newRect.setBottom(bottom - newRect.getBorderWidthBottom() / 2f);
+                    newRect.setRight(right + newRect.getBorderWidthRight() / 2f);
+                    newRect.setTop(top + newRect.getBorderWidthTop() / 2f);
+                }
                 // Write the borders on the line canvas
                 PdfContentByte lineCanvas = canvases[PdfPTable.LINECANVAS];
                 lineCanvas.rectangle(newRect);
