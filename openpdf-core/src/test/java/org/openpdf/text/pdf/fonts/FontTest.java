@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -43,11 +42,6 @@ class FontTest {
 
     private static Set<Integer> getStyles() {
         return STYLES_TO_TEST_METHOD.keySet();
-    }
-
-    @BeforeAll
-    static void beforeAll() {
-        FontFactory.registerDirectories();
     }
 
     /**
