@@ -90,6 +90,9 @@ public class PdfPRow {
     protected boolean calculated = false;
 
     private int[] canvasesPos;
+    private PdfPCell borderLeftNeighborContext;
+    private PdfPCell borderRightNeighborContext;
+    private boolean hasBorderNeighborContext;
 
     /**
      * Constructs a new PdfPRow with the cells in the array that was passed as a parameter.
@@ -234,22 +237,9 @@ public class PdfPRow {
      */
     public void writeBorderAndBackground(float xPos, float yPos, float currentMaxHeight, PdfPCell cell,
             PdfContentByte[] canvases) {
-        writeBorderAndBackgroundInternal(xPos, yPos, currentMaxHeight, cell, null, null, canvases);
-    }
-
-    /**
-     * Writes the border and background of one cell in the row.
-     *
-     * @param xPos             The x-coordinate where the table starts on the canvas
-     * @param yPos             The y-coordinate where the table starts on the canvas
-     * @param currentMaxHeight The height of the cell to be drawn.
-     * @param cell             The cell to change
-     * @param leftNeighbor     The nearest non-null cell to the left in the same row
-     * @param rightNeighbor    The nearest non-null cell to the right in the same row
-     * @param canvases         The canvases
-     */
-    private void writeBorderAndBackgroundInternal(float xPos, float yPos, float currentMaxHeight, PdfPCell cell,
-            PdfPCell leftNeighbor, PdfPCell rightNeighbor, PdfContentByte[] canvases) {
+        PdfPCell leftNeighbor = hasBorderNeighborContext ? borderLeftNeighborContext : null;
+        PdfPCell rightNeighbor = hasBorderNeighborContext ? borderRightNeighborContext : null;
+        boolean hasNeighborContext = hasBorderNeighborContext;
         Color background = cell.getBackgroundColor();
         if (background != null || cell.hasBorders()) {
             // Add xPos resp. yPos to the cell's coordinates for absolute coordinates
@@ -269,18 +259,92 @@ public class PdfPRow {
                 // Clone non-position parameters except for the background color
                 newRect.cloneNonPositionParameters(cell);
                 newRect.setBackgroundColor(null);
+                PdfContentByte lineCanvas = canvases[PdfPTable.LINECANVAS];
                 if (newRect.isUseVariableBorders()) {
-                    // Keep default variable-border behavior (inward rendering), but align
-                    // shared vertical boundaries when adjacent to non-variable borders.
-                    if (leftNeighbor != null && !leftNeighbor.isUseVariableBorders()) {
-                        newRect.setLeft(newRect.getLeft() - newRect.getBorderWidthLeft() / 2f);
-                    }
-                    if (rightNeighbor != null && !rightNeighbor.isUseVariableBorders()) {
-                        newRect.setRight(newRect.getRight() + newRect.getBorderWidthRight() / 2f);
+                    // Keep default variable-border behavior (inward rendering) when all
+                    // neighboring cells are variable too. If a neighboring cell is
+                    // non-variable (or context is unavailable in direct public API usage),
+                    // align borders to the non-variable coordinate system.
+                    boolean alignWithNonVariableNeighbor = !hasNeighborContext
+                            || (leftNeighbor != null && !leftNeighbor.isUseVariableBorders())
+                            || (rightNeighbor != null && !rightNeighbor.isUseVariableBorders());
+                    if (alignWithNonVariableNeighbor) {
+                        boolean alignLeft = !hasNeighborContext
+                                || (leftNeighbor != null && !leftNeighbor.isUseVariableBorders());
+                        boolean alignRight = !hasNeighborContext
+                                || (rightNeighbor != null && !rightNeighbor.isUseVariableBorders());
+                        boolean alignTopBottom = true;
+
+                        float topY = alignTopBottom
+                                ? newRect.getTop()
+                                : newRect.getTop() - newRect.getBorderWidthTop() / 2f;
+                        float bottomY = alignTopBottom
+                                ? newRect.getBottom()
+                                : newRect.getBottom() + newRect.getBorderWidthBottom() / 2f;
+                        float leftX = alignLeft
+                                ? newRect.getLeft()
+                                : newRect.getLeft() + newRect.getBorderWidthLeft() / 2f;
+                        float rightX = alignRight
+                                ? newRect.getRight()
+                                : newRect.getRight() - newRect.getBorderWidthRight() / 2f;
+
+                        lineCanvas.saveState();
+                        lineCanvas.setLineCap(PdfContentByte.LINE_CAP_BUTT);
+                        lineCanvas.setLineJoin(PdfContentByte.LINE_JOIN_MITER);
+
+                        if (newRect.hasBorder(Rectangle.TOP) && newRect.getBorderWidthTop() > 0f) {
+                            lineCanvas.setLineWidth(newRect.getBorderWidthTop());
+                            Color topColor = newRect.getBorderColorTop();
+                            if (topColor == null) {
+                                lineCanvas.resetRGBColorStroke();
+                            } else {
+                                lineCanvas.setColorStroke(topColor);
+                            }
+                            lineCanvas.moveTo(leftX, topY);
+                            lineCanvas.lineTo(rightX, topY);
+                            lineCanvas.stroke();
+                        }
+                        if (newRect.hasBorder(Rectangle.BOTTOM) && newRect.getBorderWidthBottom() > 0f) {
+                            lineCanvas.setLineWidth(newRect.getBorderWidthBottom());
+                            Color bottomColor = newRect.getBorderColorBottom();
+                            if (bottomColor == null) {
+                                lineCanvas.resetRGBColorStroke();
+                            } else {
+                                lineCanvas.setColorStroke(bottomColor);
+                            }
+                            lineCanvas.moveTo(rightX, bottomY);
+                            lineCanvas.lineTo(leftX, bottomY);
+                            lineCanvas.stroke();
+                        }
+                        if (newRect.hasBorder(Rectangle.RIGHT) && newRect.getBorderWidthRight() > 0f) {
+                            lineCanvas.setLineWidth(newRect.getBorderWidthRight());
+                            Color rightColor = newRect.getBorderColorRight();
+                            if (rightColor == null) {
+                                lineCanvas.resetRGBColorStroke();
+                            } else {
+                                lineCanvas.setColorStroke(rightColor);
+                            }
+                            lineCanvas.moveTo(rightX, topY);
+                            lineCanvas.lineTo(rightX, bottomY);
+                            lineCanvas.stroke();
+                        }
+                        if (newRect.hasBorder(Rectangle.LEFT) && newRect.getBorderWidthLeft() > 0f) {
+                            lineCanvas.setLineWidth(newRect.getBorderWidthLeft());
+                            Color leftColor = newRect.getBorderColorLeft();
+                            if (leftColor == null) {
+                                lineCanvas.resetRGBColorStroke();
+                            } else {
+                                lineCanvas.setColorStroke(leftColor);
+                            }
+                            lineCanvas.moveTo(leftX, bottomY);
+                            lineCanvas.lineTo(leftX, topY);
+                            lineCanvas.stroke();
+                        }
+                        lineCanvas.restoreState();
+                        return;
                     }
                 }
                 // Write the borders on the line canvas
-                PdfContentByte lineCanvas = canvases[PdfPTable.LINECANVAS];
                 lineCanvas.rectangle(newRect);
             }
         }
@@ -391,8 +455,16 @@ public class PdfPRow {
                 }
             }
 
-            writeBorderAndBackgroundInternal(xPos, yPos, currentMaxHeight, cell, leftNeighbor, rightNeighbor,
-                    canvases);
+            hasBorderNeighborContext = true;
+            borderLeftNeighborContext = leftNeighbor;
+            borderRightNeighborContext = rightNeighbor;
+            try {
+                writeBorderAndBackground(xPos, yPos, currentMaxHeight, cell, canvases);
+            } finally {
+                hasBorderNeighborContext = false;
+                borderLeftNeighborContext = null;
+                borderRightNeighborContext = null;
+            }
 
             Image img = cell.getImage();
 

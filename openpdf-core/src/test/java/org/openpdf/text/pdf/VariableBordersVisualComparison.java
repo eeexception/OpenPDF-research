@@ -8,6 +8,7 @@ import java.nio.file.Paths;
 import org.openpdf.text.Document;
 import org.openpdf.text.DocumentException;
 import org.openpdf.text.PageSize;
+import org.openpdf.text.Paragraph;
 import org.openpdf.text.Phrase;
 
 /**
@@ -34,25 +35,40 @@ public final class VariableBordersVisualComparison {
             PdfWriter.getInstance(document, outputStream);
             document.open();
 
+            document.add(new Paragraph("Variable border alignment matrix (shared boundary should align in mixed rows)"));
+            document.add(new Paragraph(" "));
+
             PdfPTable table = new PdfPTable(2);
             table.setWidthPercentage(100f);
+            table.setSpacingBefore(8f);
 
-            PdfPCell variableBorderCell = new PdfPCell(new Phrase("Variable Borders"));
-            variableBorderCell.setBorderWidth(5f);
-            variableBorderCell.setUseVariableBorders(true);
-            variableBorderCell.setUseBorderPadding(true);
-
-            PdfPCell normalCell = new PdfPCell(new Phrase("Non Variable Borders"));
-            normalCell.setBorderWidth(5f);
-            normalCell.setUseBorderPadding(true);
-
-            table.addCell(variableBorderCell);
-            table.addCell(normalCell);
+            addScenarioRow(table, "Variable bw=5 (left)", true, 5f, "Normal bw=5 (right)", false, 5f);
+            addScenarioRow(table, "Normal bw=5 (left)", false, 5f, "Variable bw=5 (right)", true, 5f);
+            addScenarioRow(table, "Variable bw=7 (left)", true, 7f, "Normal bw=3 (right)", false, 3f);
+            addScenarioRow(table, "Normal bw=2 (left)", false, 2f, "Variable bw=8 (right)", true, 8f);
+            addScenarioRow(table, "Variable bw=5 (left)", true, 5f, "Variable bw=5 (right)", true, 5f);
+            addScenarioRow(table, "Normal bw=5 (left)", false, 5f, "Normal bw=5 (right)", false, 5f);
 
             document.add(table);
             document.close();
         }
 
         return outputPath.toAbsolutePath();
+    }
+
+    private static void addScenarioRow(PdfPTable table,
+            String leftText, boolean leftVariable, float leftBorderWidth,
+            String rightText, boolean rightVariable, float rightBorderWidth) {
+        table.addCell(createCell(leftText, leftVariable, leftBorderWidth));
+        table.addCell(createCell(rightText, rightVariable, rightBorderWidth));
+    }
+
+    private static PdfPCell createCell(String text, boolean variableBorders, float borderWidth) {
+        PdfPCell cell = new PdfPCell(new Phrase(text));
+        cell.setBorderWidth(borderWidth);
+        cell.setUseVariableBorders(variableBorders);
+        cell.setUseBorderPadding(true);
+        cell.setMinimumHeight(30f);
+        return cell;
     }
 }
