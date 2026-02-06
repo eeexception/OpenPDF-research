@@ -234,6 +234,22 @@ public class PdfPRow {
      */
     public void writeBorderAndBackground(float xPos, float yPos, float currentMaxHeight, PdfPCell cell,
             PdfContentByte[] canvases) {
+        writeBorderAndBackgroundInternal(xPos, yPos, currentMaxHeight, cell, null, null, canvases);
+    }
+
+    /**
+     * Writes the border and background of one cell in the row.
+     *
+     * @param xPos             The x-coordinate where the table starts on the canvas
+     * @param yPos             The y-coordinate where the table starts on the canvas
+     * @param currentMaxHeight The height of the cell to be drawn.
+     * @param cell             The cell to change
+     * @param leftNeighbor     The nearest non-null cell to the left in the same row
+     * @param rightNeighbor    The nearest non-null cell to the right in the same row
+     * @param canvases         The canvases
+     */
+    private void writeBorderAndBackgroundInternal(float xPos, float yPos, float currentMaxHeight, PdfPCell cell,
+            PdfPCell leftNeighbor, PdfPCell rightNeighbor, PdfContentByte[] canvases) {
         Color background = cell.getBackgroundColor();
         if (background != null || cell.hasBorders()) {
             // Add xPos resp. yPos to the cell's coordinates for absolute coordinates
@@ -254,10 +270,14 @@ public class PdfPRow {
                 newRect.cloneNonPositionParameters(cell);
                 newRect.setBackgroundColor(null);
                 if (newRect.isUseVariableBorders()) {
-                    newRect.setLeft(newRect.getLeft() - newRect.getBorderWidthLeft() / 2f);
-                    newRect.setBottom(newRect.getBottom() - newRect.getBorderWidthBottom() / 2f);
-                    newRect.setRight(newRect.getRight() + newRect.getBorderWidthRight() / 2f);
-                    newRect.setTop(newRect.getTop() + newRect.getBorderWidthTop() / 2f);
+                    // Keep default variable-border behavior (inward rendering), but align
+                    // shared vertical boundaries when adjacent to non-variable borders.
+                    if (leftNeighbor != null && !leftNeighbor.isUseVariableBorders()) {
+                        newRect.setLeft(newRect.getLeft() - newRect.getBorderWidthLeft() / 2f);
+                    }
+                    if (rightNeighbor != null && !rightNeighbor.isUseVariableBorders()) {
+                        newRect.setRight(newRect.getRight() + newRect.getBorderWidthRight() / 2f);
+                    }
                 }
                 // Write the borders on the line canvas
                 PdfContentByte lineCanvas = canvases[PdfPTable.LINECANVAS];
@@ -356,8 +376,23 @@ public class PdfPRow {
                 continue;
             }
             float currentMaxHeight = maxHeight + extraHeights[k];
+            PdfPCell leftNeighbor = null;
+            for (int i = k - 1; i >= 0; --i) {
+                if (cells[i] != null) {
+                    leftNeighbor = cells[i];
+                    break;
+                }
+            }
+            PdfPCell rightNeighbor = null;
+            for (int i = k + 1; i < cells.length; ++i) {
+                if (cells[i] != null) {
+                    rightNeighbor = cells[i];
+                    break;
+                }
+            }
 
-            writeBorderAndBackground(xPos, yPos, currentMaxHeight, cell, canvases);
+            writeBorderAndBackgroundInternal(xPos, yPos, currentMaxHeight, cell, leftNeighbor, rightNeighbor,
+                    canvases);
 
             Image img = cell.getImage();
 
